@@ -42,60 +42,56 @@
   <script>
     const socket = io();
 
-    // Создаем окна моделей динамически
-    // ... внутри <script> ...
-
     socket.on('init_models', (models) => {
-        const container = document.getElementById('main-container');
-        const btnContainer = document.querySelector('.buttons'); // Предполагаем, что у тебя есть этот контейнер
-        
-        // Очистка перед инициализацией (чтобы не дублировать)
-        const userWindow = container.querySelector('.window');
-        container.innerHTML = ''; 
-        container.appendChild(userWindow);
-
-        models.forEach(m => {
-            // 1. Создаем колонку модели
-            const div = document.createElement('div');
-            div.className = 'window';
-            div.innerHTML = `
-                <div class="window-header"><span class="status"></span> ${m.id}</div>
-                <div id="${m.id.toLowerCase()}-chat" class="chat-area"></div>
-            `;
-            container.appendChild(div);
-
-            // 2. Создаем кнопку для каждой модели в User Window
-            const btn = document.createElement('button');
-            btn.textContent = `→ ${m.id}`;
-            btn.style.backgroundColor = '#333'; // Или вынеси в CSS класс
-            btn.onclick = () => sendTo(m.id);
-            
-            // Добавляем кнопку в блок ввода (если он есть)
-            const inputArea = userWindow.querySelector('.buttons') || userWindow.querySelector('.input-area');
-            inputArea.appendChild(btn);
-        });
+    const container = document.getElementById('main-container');
+    const userWindow = container.querySelector('.window');
+    
+    // 1. Очищаем колонки моделей (кроме пользовательской)
+    // Находим все окна, которые не являются окном пользователя
+    const windows = container.querySelectorAll('.window');
+    windows.forEach((win, index) => {
+        if (index > 0) win.remove();
     });
 
-    // Новая функция отправки конкретной модели
+    // 2. Очищаем кнопки в блоке ввода (input-area)
+    const inputArea = userWindow.querySelector('.input-area');
+    // Удаляем всё, что не является textarea или кнопкой "Отправить всем"
+    const buttonsToRemove = inputArea.querySelectorAll('button:not(.btn-all)');
+    buttonsToRemove.forEach(btn => btn.remove());
+
+    // 3. Создаем заново колонки и кнопки
+    models.forEach(m => {
+        // Создаем колонку
+        const div = document.createElement('div');
+        div.className = 'window';
+        div.innerHTML = `
+            <div class="window-header"><span class="status"></span> ${m.id}</div>
+            <div id="${m.id.toLowerCase()}-chat" class="chat-area"></div>
+        `;
+        container.appendChild(div);
+
+        // Создаем кнопку и добавляем в input-area
+        const btn = document.createElement('button');
+        btn.textContent = `→ ${m.id}`;  
+        btn.style.margin = '2px';
+        btn.onclick = () => sendTo(m.id);
+        inputArea.appendChild(btn);
+    });
+});
+
     function sendTo(target) {
         const input = document.getElementById('user-input');
         if (!input.value.trim()) return;
-        
-        // Отправляем на сервер с указанием цели
-        socket.emit('message_to_single', { sender: 'User', text: input.value, target });
-        
-        // Добавляем в свое окно
-        const chat = document.getElementById('user-chat');
-        chat.innerHTML += `<div class="message user"><strong>→ ${target}:</strong> ${input.value}</div>`;
+        socket.emit('message_to_single', { text: input.value, target });
+        document.getElementById('user-chat').innerHTML += `<div class="message user"><strong>→ ${target}:</strong> ${input.value}</div>`;
         input.value = '';
     }
 
     function sendToAll() {
       const input = document.getElementById('user-input');
       if (!input.value.trim()) return;
-      socket.emit('message_to_all', { sender: 'User', text: input.value });
-      const chat = document.getElementById('user-chat');
-      chat.innerHTML += `<div class="message user"><strong>You:</strong> ${input.value}</div>`;
+      socket.emit('message_to_all', { text: input.value });
+      document.getElementById('user-chat').innerHTML += `<div class="message user"><strong>You:</strong> ${input.value}</div>`;
       input.value = '';
     }
 
@@ -107,6 +103,6 @@
         chat.scrollTop = chat.scrollHeight;
       }
     });
-  </script>
+</script>
 </body>
 </html>

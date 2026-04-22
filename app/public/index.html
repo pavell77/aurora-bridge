@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aurora Bridge</title>
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+  <style>
+    body {
+      margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif;
+      background: #0f0f0f; color: #e0e0e0;
+      height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      background: #1a1a1a; padding: 12px 20px;
+      border-bottom: 1px solid #333; display: flex; justify-content: space-between;
+      align-items: center;
+    }
+    h1 { margin: 0; font-size: 1.4em; color: #00ddff; }
+    
+    .main {
+      flex: 1; display: flex; gap: 10px; padding: 10px; overflow: hidden;
+    }
+    .window {
+      flex: 1; display: flex; flex-direction: column;
+      background: #1a1a1a; border-radius: 8px; border: 1px solid #333;
+    }
+    .window-header {
+      padding: 10px 15px; background: #252525; border-bottom: 1px solid #333;
+      font-weight: bold; display: flex; align-items: center; gap: 8px;
+    }
+    .status { width: 10px; height: 10px; border-radius: 50%; background: #00ff00; }
+    .chat-area {
+      flex: 1; padding: 15px; overflow-y: auto; background: #111;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .message {
+      max-width: 85%; padding: 10px 14px; border-radius: 8px;
+    }
+    .message.user { align-self: flex-end; background: #0066ff; }
+    .message.gemini { align-self: flex-start; background: #2a2a2a; border-left: 4px solid #00ffaa; }
+    .message.grok { align-self: flex-start; background: #2a2a2a; border-left: 4px solid #ff9900; }
+
+    .input-area {
+      padding: 12px; background: #1a1a1a; border-top: 1px solid #333;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    textarea {
+      width: 100%; height: 80px; background: #111; color: #eee;
+      border: 1px solid #444; border-radius: 6px; padding: 10px; resize: none;
+    }
+    .buttons {
+      display: flex; gap: 8px;
+    }
+    button {
+      padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-all { background: #00ddff; color: black; }
+    .btn-gemini { background: #00ffaa; color: black; }
+    .btn-grok { background: #ff9900; color: black; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌉 Aurora Bridge</h1>
+    <div>Трио в деле • User + Gemini + Grok</div>
+  </header>
+
+  <div class="main">
+    <!-- User Window -->
+    <div class="window">
+      <div class="window-header"><span class="status"></span> Ты (User)</div>
+      <div id="user-chat" class="chat-area"></div>
+      <div class="input-area">
+        <textarea id="user-input" placeholder="Напиши сообщение..."></textarea>
+        <div class="buttons">
+          <button class="btn-all" onclick="sendToAll()">Отправить Всем</button>
+          <button class="btn-gemini" onclick="sendTo('Gemini')">→ Gemini</button>
+          <button class="btn-grok" onclick="sendTo('Grok')">→ Grok</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gemini Window -->
+    <div class="window">
+      <div class="window-header"><span class="status"></span> Gemini</div>
+      <div id="gemini-chat" class="chat-area"></div>
+    </div>
+
+    <!-- Grok Window -->
+    <div class="window">
+      <div class="window-header"><span class="status"></span> Grok</div>
+      <div id="grok-chat" class="chat-area"></div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+
+    function addMessage(windowId, sender, text) {
+      const chat = document.getElementById(windowId);
+      const msg = document.createElement('div');
+      msg.className = `message ${sender.toLowerCase()}`;
+      msg.innerHTML = `<strong>${sender}:</strong> ${text}`;
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function sendToAll() {
+      const input = document.getElementById('user-input');
+      if (!input.value.trim()) return;
+      
+      socket.emit('message_to_all', { sender: 'User', text: input.value });
+      addMessage('user-chat', 'User', input.value);
+      input.value = '';
+    }
+
+    function sendTo(target) {
+      const input = document.getElementById('user-input');
+      if (!input.value.trim()) return;
+      
+      socket.emit('message_to_all', { sender: 'User', text: input.value, target });
+      addMessage('user-chat', 'User', `→ ${target}: ${input.value}`);
+      input.value = '';
+    }
+
+    socket.on('new_message', (msg) => {
+      if (msg.sender === 'User') return;
+      const windowId = msg.sender.toLowerCase() + '-chat';
+      addMessage(windowId, msg.sender, msg.text);
+    });
+  </script>
+</body>
+</html>

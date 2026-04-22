@@ -1,0 +1,13 @@
+.env
+node_modules
+data/chats/*
+!data/chats/.gitkeep
+
+# VS Code
+.vscode/
+*.code-workspace
+.history/
+*.log
+
+# Docker
+.docker

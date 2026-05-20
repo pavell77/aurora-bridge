@@ -1,108 +1,156 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <title>Aurora Bridge</title>
-  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
-  <style>
-    /* Стили оставляем те же, что были */
-    body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: #e0e0e0; height: 100vh; display: flex; flex-direction: column; }
-    header { background: #1a1a1a; padding: 12px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
-    h1 { margin: 0; font-size: 1.4em; color: #00ddff; }
-    .main { flex: 1; display: flex; gap: 10px; padding: 10px; overflow: hidden; }
-    .window { flex: 1; display: flex; flex-direction: column; background: #1a1a1a; border-radius: 8px; border: 1px solid #333; }
-    .window-header { padding: 10px 15px; background: #252525; border-bottom: 1px solid #333; font-weight: bold; display: flex; align-items: center; gap: 8px; }
-    .status { width: 10px; height: 10px; border-radius: 50%; background: #00ff00; }
-    .chat-area { flex: 1; padding: 15px; overflow-y: auto; background: #111; display: flex; flex-direction: column; gap: 12px; }
-    .message { max-width: 85%; padding: 10px 14px; border-radius: 8px; }
-    .message.user { align-self: flex-end; background: #0066ff; }
-    .message.gemini { align-self: flex-start; background: #2a2a2a; border-left: 4px solid #00ffaa; }
-    .message.grok { align-self: flex-start; background: #2a2a2a; border-left: 4px solid #ff9900; }
-    .message.llama { align-self: flex-start; background: #2a2a2a; border-left: 4px solid #aa00ff; }
-    .input-area { padding: 12px; background: #1a1a1a; border-top: 1px solid #333; display: flex; flex-direction: column; gap: 8px; }
-    textarea { width: 100%; height: 80px; background: #111; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 10px; resize: none; }
-    button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    .btn-all { background: #00ddff; color: black; }
-  </style>
+    <meta charset="UTF-8">
+    <title>Aurora Bridge</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body { background: #121212; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        .header { background: #1f1f1f; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+        
+        .main-container { display: flex; flex: 1; overflow-x: auto; padding: 10px; gap: 10px; }
+        
+        /* Колонки */
+        .model-column { min-width: 320px; flex: 1; background: #1a1a1a; border-radius: 8px; display: flex; flex-direction: column; border: 1px solid #333; }
+        .column-header { padding: 10px; background: #252525; border-radius: 8px 8px 0 0; font-weight: bold; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 8px; }
+        .status-dot { width: 10px; height: 10px; background: #444; border-radius: 50%; }
+        .status-dot.active { background: #00ff77; box-shadow: 0 0 8px #00ff77; }
+        
+        .chat-area { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Сообщения и контекстная подсветка */
+        .message { 
+            padding: 10px; border-radius: 6px; font-size: 0.95em; 
+            border-left: 4px solid #444; opacity: 0.3; transition: all 0.3s ease; 
+            background: rgba(255,255,255,0.02);
+        }
+        
+        /* Яркое состояние для активной ветки */
+        .message.active-thread { opacity: 1; background: rgba(255,255,255,0.05); }
+        
+        /* Цвета полосок */
+        .message.active-thread.msg-user { border-left-color: #007bff; background: rgba(0, 123, 255, 0.1); }
+        .message.active-thread.msg-question { border-left-color: #ffcc00; background: rgba(255, 204, 0, 0.1); }
+        .message.active-thread.msg-answer { border-left-color: #00ff77; background: rgba(0, 255, 119, 0.1); }
+
+        .controls { background: #1f1f1f; padding: 15px; border-top: 1px solid #333; }
+        textarea { width: 100%; background: #121212; color: #fff; border: 1px solid #444; padding: 10px; border-radius: 4px; resize: none; }
+        .btn-group { margin-top: 10px; display: flex; gap: 10px; }
+        button { padding: 8px 15px; cursor: pointer; border: none; border-radius: 4px; background: #333; color: white; }
+        button.primary { background: #007bff; }
+    </style>
 </head>
 <body>
-  <header><h1>🌉 Aurora Bridge</h1></header>
 
-  <div class="main" id="main-container">
-    <div class="window">
-      <div class="window-header"><span class="status"></span> Ты (User)</div>
-      <div id="user-chat" class="chat-area"></div>
-      <div class="input-area">
-        <textarea id="user-input" placeholder="Напиши сообщение..."></textarea>
-        <button class="btn-all" onclick="sendToAll()">Отправить Всем</button>
-      </div>
-    </div>
-    </div>
+<div class="header">
+    <h2 style="margin:0; color:#00d9ff;">🌉 Aurora Bridge</h2>
+    <button onclick="location.reload()" style="background:#dc3545;">Reset All</button>
+</div>
 
-  <script>
+<div class="main-container" id="columnsContainer">
+    <div class="model-column" data-model-id="Master">
+        <div class="column-header"><div class="status-dot active"></div> Master (You)</div>
+        <div class="chat-area"></div>
+    </div>
+</div>
+
+<div class="controls">
+    <textarea id="userInput" rows="2" placeholder="Введите команду для ИИ..."></textarea>
+    <div class="btn-group">
+        <button class="primary" onclick="sendToAll()">ASK ALL</button>
+        <div id="singleButtons"></div>
+    </div>
+</div>
+
+<script>
     const socket = io();
+    const userInput = document.getElementById('userInput');
+    const columnsContainer = document.getElementById('columnsContainer');
+    const singleButtons = document.getElementById('singleButtons');
 
-    socket.on('init_models', (models) => {
-    const container = document.getElementById('main-container');
-    const userWindow = container.querySelector('.window');
-    
-    // 1. Очищаем колонки моделей (кроме пользовательской)
-    // Находим все окна, которые не являются окном пользователя
-    const windows = container.querySelectorAll('.window');
-    windows.forEach((win, index) => {
-        if (index > 0) win.remove();
+    // Создание колонок моделей
+    socket.on('init_models', (data) => {
+        data.models.forEach(m => {
+            if (!document.querySelector(`[data-model-id="${m.id}"]`)) {
+                const col = document.createElement('div');
+                col.className = 'model-column';
+                col.setAttribute('data-model-id', m.id);
+                col.innerHTML = `
+                    <div class="column-header">
+                        <div class="status-dot" id="dot-${m.id}"></div> ${m.id}
+                    </div>
+                    <div class="chat-area" id="chat-${m.id}"></div>
+                `;
+                columnsContainer.appendChild(col);
+
+                const btn = document.createElement('button');
+                btn.innerText = `-> ${m.id}`;
+                btn.onclick = () => sendToSingle(m.id);
+                singleButtons.appendChild(btn);
+            }
+        });
     });
 
-    // 2. Очищаем кнопки в блоке ввода (input-area)
-    const inputArea = userWindow.querySelector('.input-area');
-    // Удаляем всё, что не является textarea или кнопкой "Отправить всем"
-    const buttonsToRemove = inputArea.querySelectorAll('button:not(.btn-all)');
-    buttonsToRemove.forEach(btn => btn.remove());
-
-    // 3. Создаем заново колонки и кнопки
-    models.forEach(m => {
-        // Создаем колонку
-        const div = document.createElement('div');
-        div.className = 'window';
-        div.innerHTML = `
-            <div class="window-header"><span class="status"></span> ${m.id}</div>
-            <div id="${m.id.toLowerCase()}-chat" class="chat-area"></div>
-        `;
-        container.appendChild(div);
-
-        // Создаем кнопку и добавляем в input-area
-        const btn = document.createElement('button');
-        btn.textContent = `→ ${m.id}`;  
-        btn.style.margin = '2px';
-        btn.onclick = () => sendTo(m.id);
-        inputArea.appendChild(btn);
+    socket.on('model_status', (data) => {
+        const dot = document.getElementById(`dot-${data.id}`);
+        if (dot) dot.className = `status-dot ${data.active ? 'active' : ''}`;
     });
-});
 
-    function sendTo(target) {
-        const input = document.getElementById('user-input');
-        if (!input.value.trim()) return;
-        socket.emit('message_to_single', { text: input.value, target });
-        document.getElementById('user-chat').innerHTML += `<div class="message user"><strong>→ ${target}:</strong> ${input.value}</div>`;
-        input.value = '';
+    // Функция отрисовки сообщений (используется и для истории, и для live-сообщений)
+    function renderMessage(msg) {
+        document.querySelectorAll('.model-column').forEach(column => {
+            const chatArea = column.querySelector('.chat-area');
+            const columnName = column.getAttribute('data-model-id');
+            
+            const div = document.createElement('div');
+            div.className = 'message';
+
+            // ЛОГИКА КОНТЕКСТНОЙ ПОДСВЕТКИ
+            const isSender = (msg.sender.toLowerCase() === columnName.toLowerCase());
+            const isTarget = (msg.target && (msg.target.toLowerCase() === columnName.toLowerCase() || msg.target === 'Все'));
+            
+            if (isSender || isTarget) {
+                div.classList.add('active-thread');
+                if (msg.sender === 'Master') div.classList.add('msg-user');
+                else if (msg.isQuestion) div.classList.add('msg-question');
+                else div.classList.add('msg-answer');
+            }
+
+            div.innerHTML = `<strong>${msg.sender}:</strong> ${msg.text}`;
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        });
     }
+
+    // Слушаем новые сообщения из сокета
+    socket.on('new_message', renderMessage);
+
+    // Слушаем загрузку сохраненной истории из базы данных
+    socket.on('history_init', (history) => {
+        // Очищаем чаты, чтобы избежать случайного дублирования при переподключениях сокета
+        document.querySelectorAll('.chat-area').forEach(area => area.innerHTML = '');
+        
+        history.forEach(msg => {
+            renderMessage({ 
+                sender: msg.sender, 
+                text: msg.text, 
+                target: 'Все', // Для истории по умолчанию красим в общую ленту колонок
+                isQuestion: false 
+            });
+        });
+    });
 
     function sendToAll() {
-      const input = document.getElementById('user-input');
-      if (!input.value.trim()) return;
-      socket.emit('message_to_all', { text: input.value });
-      document.getElementById('user-chat').innerHTML += `<div class="message user"><strong>You:</strong> ${input.value}</div>`;
-      input.value = '';
+        if (!userInput.value.trim()) return;
+        socket.emit('message_to_all', { text: userInput.value });
+        userInput.value = '';
     }
 
-    socket.on('new_message', (msg) => {
-      if (msg.sender === 'User') return;
-      const chat = document.getElementById(msg.sender.toLowerCase() + '-chat');
-      if (chat) {
-        chat.innerHTML += `<div class="message ${msg.sender.toLowerCase()}"><strong>${msg.sender}:</strong> ${msg.text}</div>`;
-        chat.scrollTop = chat.scrollHeight;
-      }
-    });
+    function sendToSingle(id) {
+        if (!userInput.value.trim()) return;
+        socket.emit('message_to_single', { target: id, text: userInput.value });
+        userInput.value = '';
+    }
 </script>
 </body>
 </html>

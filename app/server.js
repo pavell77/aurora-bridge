@@ -6,7 +6,7 @@ const path = require('path');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const axios = require('axios');
 
-// Подключаем наш новый сервис базы данных
+// Підключаємо наш новий сервіс бази даних
 const dbService = require('./dbService');
 
 const app = express();
@@ -28,17 +28,17 @@ const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GE
 const delay = ms => new Promise(res => setTimeout(res, ms));
 
 async function getModelResponse(m, history) {
-    const systemInstruction = `[SYSTEM: Ты — ${m.id}. 
+    const systemInstruction = `[SYSTEM: Ти — ${m.id}. 
 ПРАВИЛА:
-1. Если тебя спросили — ответь.
-2. Если хочешь задать вопрос, используй формат [Question -> Имя].
-3. Если ты и отвечаешь, и спрашиваешь — ОБЯЗАТЕЛЬНО раздели их через '|||'. 
-   Пример: Текст ответа... ||| [Question -> Llama] Твой вопрос?
-4. Если нечего сказать, пиши [Pass].
-5. Краткость — приоритет.]`;
+1. Якщо тебе запитали — дай відповідь.
+2. Якщо хочеш поставити запитання, використовуй формат [Question -> Ім'я].
+3. Якщо ти і відповідаєш, і запитуєш — ОБОВ'ЯЗКОВО розділяй їх через '|||'. 
+   Приклад: Текст відповіді... ||| [Question -> Llama] Твоє запитання?
+4. Якщо немає чого сказати, пиши [Pass].
+5. Стислість — пріоритет.]`;
 
     const historyText = history.map(h => `${h.sender}: ${h.text}`).join('\n');
-    const prompt = `${systemInstruction}\n\nИстория:\n${historyText}\n\nТвой ответ:`;
+    const prompt = `${systemInstruction}\n\nІсторія:\n${historyText}\n\nТвоя відповідь:`;
 
     try {
         if (m.type === 'google') {
@@ -53,8 +53,8 @@ async function getModelResponse(m, history) {
             return resp.data.choices[0].message.content;
         }
     } catch (e) { 
-        dbService.log('error', 'API_REQUEST', `Ошибка модели ${m.id}: ${e.message}`);
-        return `⚠️ Ошибка ${m.id}: ${e.message}`; 
+        dbService.log('error', 'API_REQUEST', `Помилка моделі ${m.id}: ${e.message}`);
+        return `⚠️ Помилка ${m.id}: ${e.message}`; 
     }
 }
 
@@ -63,12 +63,12 @@ app.use(express.static(path.join(__dirname, 'public')));
 io.on('connection', async (socket) => {
     socket.emit('init_models', { models });
 
-    // Достаем последние 30 сообщений из базы данных и отправляем новому клиенту
+    // Дістаємо останні 30 повідомлень із бази даних та відправляємо новому клієнту
     try {
         const cachedHistory = await dbService.getHistory(30);
         socket.emit('history_init', cachedHistory);
     } catch (err) {
-        dbService.log('error', 'SYSTEM', `Ошибка загрузки истории при подключении: ${err.message}`);
+        dbService.log('error', 'SYSTEM', `Помилка завантаження історії при підключенні: ${err.message}`);
         console.error(err);
     }
 
@@ -76,10 +76,10 @@ io.on('connection', async (socket) => {
         if (isProcessing) return;
         isProcessing = true;
 
-        dbService.log('info', 'DISCUSSION', `Master запустил общую дискуссию: "${data.text}"`);
-        dbService.saveMessage('Master', data.text, 'Все', false);
+        dbService.log('info', 'DISCUSSION', `Master запустив спільну дискусію: "${data.text}"`);
+        dbService.saveMessage('Master', data.text, 'Усі', false);
 
-        io.emit('new_message', { sender: 'Master', text: data.text, target: 'Все' });
+        io.emit('new_message', { sender: 'Master', text: data.text, target: 'Усі' });
         await runQueue(models.map(m => ({ id: m.id, target: 'Master' })), [{ sender: 'Master', text: data.text }]);
         isProcessing = false;
     });
@@ -88,24 +88,23 @@ io.on('connection', async (socket) => {
         if (isProcessing) return;
         isProcessing = true;
 
-        dbService.log('info', 'DISCUSSION', `Master запустил приватный запрос к ${data.target}: "${data.text}"`);
-        dbService.saveMessage('Master', `(Лично): ${data.text}`, data.target, false);
+        dbService.log('info', 'DISCUSSION', `Master запустив приватний запит до ${data.target}: "${data.text}"`);
+        dbService.saveMessage('Master', `(Особисто): ${data.text}`, data.target, false);
 
         io.emit('new_message', { sender: 'Master', text: data.text, target: data.target });
-        await runQueue([{ id: data.target, target: 'Master' }], [{ sender: 'Master', text: `(Лично): ${data.text}` }]);
+        await runQueue([{ id: data.target, target: 'Master' }], [{ sender: 'Master', text: `(Особисто): ${data.text}` }]);
         isProcessing = false;
     });
 
     socket.on('clear_database', async () => {
-        dbService.log('warning', 'SYSTEM', 'Запущена полная очистка таблиц сообщений и логов по запросу Master');
+        dbService.log('warning', 'SYSTEM', 'Запущено повне очищення таблиць повідомлень та логів за запитом Master');
         
-        // Вызываем методы очистки в dbService (сейчас мы их туда добавим)
         try {
             await dbService.clearAllData();
-            // Говорим клиенту, что всё готово, можно обновлять экран
+            // Повідомляємо клієнту, що все готово, можна оновлювати екран
             socket.emit('database_cleared');
         } catch (err) {
-            dbService.log('error', 'SYSTEM', `Ошибка при очистке БД: ${err.message}`);
+            dbService.log('error', 'SYSTEM', `Помилка при очищенні БД: ${err.message}`);
         }
     });
 
@@ -143,14 +142,14 @@ io.on('connection', async (socket) => {
                     isQuestion: isQuestion 
                 };
 
-                // Сохраняем реплику модели в SQLite
+                // Зберігаємо репліку моделі в SQLite
                 dbService.saveMessage(id, part, finalTarget, isQuestion);
 
                 history.push({ sender: id, text: part });
                 io.emit('new_message', msgData);
 
                 if (nextTarget) {
-                    if (nextTarget.toLowerCase() === 'все') {
+                    if (nextTarget.toLowerCase() === 'все' || nextTarget.toLowerCase() === 'усі') {
                         models.forEach(mod => { if(mod.id !== id) queue.push({ id: mod.id, target: id }); });
                     } else {
                         const tMod = models.find(mod => mod.id.toLowerCase() === nextTarget.toLowerCase());
@@ -163,14 +162,14 @@ io.on('connection', async (socket) => {
             steps++;
         }
         if (steps >= MAX_STEPS) {
-            dbService.log('warning', 'DISCUSSION', 'Дискуссия остановлена по достижению лимита MAX_STEPS');
-            dbService.saveMessage('System', '--- ДИСКУССИЯ ЗАВЕРШЕНА ПО ЛИМИТУ ---', 'Все', false);
-            io.emit('new_message', { sender: 'System', text: '--- ДИСКУССИЯ ЗАВЕРШЕНА ПО ЛИМИТУ ---', target: 'Все' });
+            dbService.log('warning', 'DISCUSSION', 'Дискусію зупинено через досягнення ліміту MAX_STEPS');
+            dbService.saveMessage('System', '--- ДИСКУСІЮ ЗАВЕРШЕНО ЗА ЛІМІТОМ ---', 'Усі', false);
+            io.emit('new_message', { sender: 'System', text: '--- ДИСКУСІЮ ЗАВЕРШЕНО ЗА ЛІМІТОМ ---', target: 'Усі' });
         }
     }
 });
 
 server.listen(PORT, () => {
-    dbService.log('info', 'SYSTEM', `Сервер успешно запущен на порту ${PORT}`);
+    dbService.log('info', 'SYSTEM', `Сервер успішно запущено на порту ${PORT}`);
     console.log(`🚀 Aurora Bridge Active on ${PORT}`);
 });

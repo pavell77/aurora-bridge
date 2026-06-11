@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
     <meta charset="UTF-8">
     <title>Aurora Bridge</title>
@@ -18,17 +18,17 @@
         
         .chat-area { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
         
-        /* Сообщения и контекстная подсветка */
+        /* Повідомлення та контекстне підсвічування */
         .message { 
             padding: 10px; border-radius: 6px; font-size: 0.95em; 
             border-left: 4px solid #444; opacity: 0.3; transition: all 0.3s ease; 
             background: rgba(255,255,255,0.02);
         }
         
-        /* Яркое состояние для активной ветки */
+        /* Яскравий стан для активної гілки */
         .message.active-thread { opacity: 1; background: rgba(255,255,255,0.05); }
         
-        /* Цвета полосок */
+        /* Кольори смужок */
         .message.active-thread.msg-user { border-left-color: #007bff; background: rgba(0, 123, 255, 0.1); }
         .message.active-thread.msg-question { border-left-color: #ffcc00; background: rgba(255, 204, 0, 0.1); }
         .message.active-thread.msg-answer { border-left-color: #00ff77; background: rgba(0, 255, 119, 0.1); }
@@ -55,7 +55,7 @@
 </div>
 
 <div class="controls">
-    <textarea id="userInput" rows="2" placeholder="Введите команду для ИИ..."></textarea>
+    <textarea id="userInput" rows="2" placeholder="Введіть команду для ШІ..."></textarea>
     <div class="btn-group">
         <button class="primary" onclick="sendToAll()">ASK ALL</button>
         <div id="singleButtons"></div>
@@ -68,7 +68,7 @@
     const columnsContainer = document.getElementById('columnsContainer');
     const singleButtons = document.getElementById('singleButtons');
 
-    // Создание колонок моделей
+    // Створення колонок моделей
     socket.on('init_models', (data) => {
         data.models.forEach(m => {
             if (!document.querySelector(`[data-model-id="${m.id}"]`)) {
@@ -96,7 +96,7 @@
         if (dot) dot.className = `status-dot ${data.active ? 'active' : ''}`;
     });
 
-    // Функция отрисовки сообщений (используется и для истории, и для live-сообщений)
+    // Функція рендерингу повідомлень (використовується як для історії, так і для live-повідомлень)
     function renderMessage(msg) {
         document.querySelectorAll('.model-column').forEach(column => {
             const chatArea = column.querySelector('.chat-area');
@@ -105,9 +105,9 @@
             const div = document.createElement('div');
             div.className = 'message';
 
-            // ЛОГИКА КОНТЕКСТНОЙ ПОДСВЕТКИ
+            // ЛОГІКА КОНТЕКСТНОГО ПІДСВІЧУВАННЯ
             const isSender = (msg.sender.toLowerCase() === columnName.toLowerCase());
-            const isTarget = (msg.target && (msg.target.toLowerCase() === columnName.toLowerCase() || msg.target === 'Все'));
+            const isTarget = (msg.target && (msg.target.toLowerCase() === columnName.toLowerCase() || msg.target.toLowerCase() === 'все' || msg.target.toLowerCase() === 'усі'));
             
             if (isSender || isTarget) {
                 div.classList.add('active-thread');
@@ -122,19 +122,19 @@
         });
     }
 
-    // Слушаем новые сообщения из сокета
+    // Слухаємо нові повідомлення з сокета
     socket.on('new_message', renderMessage);
 
-    // Слушаем загрузку сохраненной истории из базы данных
+    // Слухаємо завантаження збереженої історії з бази даних
     socket.on('history_init', (history) => {
-        // Очищаем чаты, чтобы избежать случайного дублирования при переподключениях сокета
+        // Очищаємо чати, щоб уникнути випадкового дублювання при перепідключеннях сокета
         document.querySelectorAll('.chat-area').forEach(area => area.innerHTML = '');
         
         history.forEach(msg => {
             renderMessage({ 
                 sender: msg.sender, 
                 text: msg.text, 
-                target: 'Все', // Для истории по умолчанию красим в общую ленту колонок
+                target: 'Усі', // Для історії за замовчуванням фарбуємо в загальну стрічку колонок
                 isQuestion: false 
             });
         });
@@ -151,17 +151,18 @@
         socket.emit('message_to_single', { target: id, text: userInput.value });
         userInput.value = '';
     }
+
     function confirmReset() {
-        // Показываем нативный попап-запрос
-        const activeConfirm = confirm("Вы уверены, что хотите полностью очистить историю чата и логи в базе данных?");
+        // Показуємо нативний попап-запит
+        const activeConfirm = confirm("Ви впевнені, що хочете повністю очистити історію чату та логи в базі даних?");
         
         if (activeConfirm) {
-            // Отправляем сигнал на сервер
+            // Відправляємо сигнал на сервер
             socket.emit('clear_database');
         }
     }
 
-    // Слушаем сигнал от сервера о том, что база очищена, и обновляем страницу
+    // Слухаємо сигнал від сервера про те, що базу очищено, і оновлюємо сторінку
     socket.on('database_cleared', () => {
         location.reload();
     });

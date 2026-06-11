@@ -1,20 +1,20 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 
-// Путь к файлу базы данных в корне проекта
+// Шлях до файлу бази даних у корені проєкту
 const dbPath = path.join(__dirname, '..', 'database.sqlite');
 
 const db = new sqlite3.Database(dbPath, (err) => {
     if (err) {
-        console.error('❌ Ошибка подключения к SQLite:', err.message);
+        console.error('❌ Помилка підключення до SQLite:', err.message);
     } else {
-        console.log('📦 Подключено к базе данных SQLite');
+        console.log('📦 Підключено до бази даних SQLite');
     }
 });
 
-// Инициализация таблиц
+// Ініціалізація таблиць
 db.serialize(() => {
-    // 1. Таблица сообщений (дискуссий)
+    // 1. Таблиця повідомлень (дискусій)
     db.run(`CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sender TEXT NOT NULL,
@@ -24,7 +24,7 @@ db.serialize(() => {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
 
-    // 2. Таблица системных логов
+    // 2. Таблиця системних логів
     db.run(`CREATE TABLE IF NOT EXISTS logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         level TEXT NOT NULL,
@@ -33,7 +33,7 @@ db.serialize(() => {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
 
-    // 3. Таблица глобальных настроек (на будущее)
+    // 3. Таблиця глобальних налаштувань (на майбутнє)
     db.run(`CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
@@ -42,27 +42,27 @@ db.serialize(() => {
 
 module.exports = {
     /**
-     * Сохранить сообщение в историю
+     * Зберегти повідомлення в історію
      */
     saveMessage: (sender, text, target, isQuestion = false) => {
         const query = `INSERT INTO messages (sender, text, target, is_question) VALUES (?, ?, ?, ?)`;
         db.run(query, [sender, text, target, isQuestion ? 1 : 0], (err) => {
-            if (err) console.error('❌ Ошибка сохранения сообщения в БД:', err.message);
+            if (err) console.error('❌ Помилка збереження повідомлення в БД:', err.message);
         });
     },
 
     /**
-     * Получить последние N сообщений для контекста (истории)
+     * Отримати останні N повідомлень для контексту (історії)
      */
     getHistory: (limit = 50) => {
         return new Promise((resolve, reject) => {
             const query = `SELECT sender, text FROM messages ORDER BY id DESC LIMIT ?`;
             db.all(query, [limit], (err, rows) => {
                 if (err) {
-                    console.error('❌ Ошибка чтения истории из БД:', err.message);
+                    console.error('❌ Помилка читання історії з БД:', err.message);
                     reject(err);
                 } else {
-                    // Переворачиваем, чтобы история шла в хронологическом порядке
+                    // Перевертаємо, щоб історія йшла в хронологічному порядку
                     resolve(rows.reverse());
                 }
             });
@@ -70,21 +70,21 @@ module.exports = {
     },
 
     /**
-     * Записать системный лог (info, error, etc.)
+     * Записати системний лог (info, error, тощо)
      */
     log: (level, module, message) => {
         const query = `INSERT INTO logs (level, module, message) VALUES (?, ?, ?)`;
         db.run(query, [level, module, message], (err) => {
-            if (err) console.error('❌ Ошибка записи лога в БД:', err.message);
+            if (err) console.error('❌ Помилка запису логу в БД:', err.message);
         });
     },
 
     /**
-     * Полная очистка таблиц сообщений и логов
+     * Повне очищення таблиць повідомлень та логів
      */
     clearAllData: () => {
         return new Promise((resolve, reject) => {
-            // Используем serialize, чтобы запросы выполнялись строго по очереди
+            // Використовуємо serialize, щоб запити виконувалися строго по черзі
             db.serialize(() => {
                 db.run(`DELETE FROM messages`, (err) => {
                     if (err) return reject(err);
@@ -93,12 +93,10 @@ module.exports = {
                 db.run(`DELETE FROM logs`, (err) => {
                     if (err) return reject(err);
                     
-                    // Если обе таблицы успешно очищены, завершаем промис
+                    // Якщо обидві таблиці успішно очищені, завершуємо проміс
                     resolve();
                 });
             });
         });
     }
-
-    
 };

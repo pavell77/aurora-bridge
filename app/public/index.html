@@ -44,7 +44,7 @@
 
 <div class="header">
     <h2 style="margin:0; color:#00d9ff;">🌉 Aurora Bridge</h2>
-    <button onclick="location.reload()" style="background:#dc3545;">Reset All</button>
+    <button onclick="confirmReset()" style="background:#dc3545;">Reset All</button>
 </div>
 
 <div class="main-container" id="columnsContainer">
@@ -151,6 +151,20 @@
         socket.emit('message_to_single', { target: id, text: userInput.value });
         userInput.value = '';
     }
+    function confirmReset() {
+        // Показываем нативный попап-запрос
+        const activeConfirm = confirm("Вы уверены, что хотите полностью очистить историю чата и логи в базе данных?");
+        
+        if (activeConfirm) {
+            // Отправляем сигнал на сервер
+            socket.emit('clear_database');
+        }
+    }
+
+    // Слушаем сигнал от сервера о том, что база очищена, и обновляем страницу
+    socket.on('database_cleared', () => {
+        location.reload();
+    });
 </script>
 </body>
 </html>

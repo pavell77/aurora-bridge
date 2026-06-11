@@ -77,5 +77,28 @@ module.exports = {
         db.run(query, [level, module, message], (err) => {
             if (err) console.error('❌ Ошибка записи лога в БД:', err.message);
         });
+    },
+
+    /**
+     * Полная очистка таблиц сообщений и логов
+     */
+    clearAllData: () => {
+        return new Promise((resolve, reject) => {
+            // Используем serialize, чтобы запросы выполнялись строго по очереди
+            db.serialize(() => {
+                db.run(`DELETE FROM messages`, (err) => {
+                    if (err) return reject(err);
+                });
+                
+                db.run(`DELETE FROM logs`, (err) => {
+                    if (err) return reject(err);
+                    
+                    // Если обе таблицы успешно очищены, завершаем промис
+                    resolve();
+                });
+            });
+        });
     }
+
+    
 };

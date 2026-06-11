@@ -11,3 +11,4 @@ data/chats/*
 
 # Docker
 .docker
+database.sqlite

@@ -96,6 +96,19 @@ io.on('connection', async (socket) => {
         isProcessing = false;
     });
 
+    socket.on('clear_database', async () => {
+        dbService.log('warning', 'SYSTEM', 'Запущена полная очистка таблиц сообщений и логов по запросу Master');
+        
+        // Вызываем методы очистки в dbService (сейчас мы их туда добавим)
+        try {
+            await dbService.clearAllData();
+            // Говорим клиенту, что всё готово, можно обновлять экран
+            socket.emit('database_cleared');
+        } catch (err) {
+            dbService.log('error', 'SYSTEM', `Ошибка при очистке БД: ${err.message}`);
+        }
+    });
+
     async function runQueue(initialQueue, history) {
         let queue = [...initialQueue];
         let steps = 0;
